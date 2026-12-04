@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>차량가격 및 세금 계산기</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #f3f5f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      margin: 0 0 20px;
+      font-size: 20px;
+      color: #191f28;
+      text-align: center;
+    }
+    .field {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: #4e5968;
+      margin-bottom: 6px;
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    input {
+      width: 100%;
+      padding: 12px 42px 12px 14px;
+      font-size: 17px;
+      font-weight: 600;
+      color: #191f28;
+      border: 1.5px solid #d1d6db;
+      border-radius: 10px;
+      text-align: right;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      border-color: #03c75a;
+    }
+    .unit {
+      position: absolute;
+      right: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #8b95a1;
+      pointer-events: none;
+    }
+    .result-box {
+      background: #f9fafb;
+      border: 1px solid #e5e8eb;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 18px 0;
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+    }
+    .result-row + .result-row {
+      border-top: 1px dashed #e5e8eb;
+      margin-top: 8px;
+      padding-top: 12px;
+    }
+    .result-label {
+      font-size: 14px;
+      color: #4e5968;
+    }
+    .result-value {
+      font-size: 19px;
+      font-weight: 700;
+      color: #191f28;
+    }
+    .result-value.highlight {
+      color: #03c75a;
+      font-size: 21px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button {
+      flex: 1;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-reset {
+      background: #e5e8eb;
+      color: #4e5968;
+    }
+    .btn-copy {
+      background: #03c75a;
+      color: #ffffff;
+    }
+    .toast {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 13px;
+      color: #03c75a;
+      height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>차량가격 · 세금 계산기</h1>
+
+    <!-- 1단계: 차량가격총가격 입력 -->
+    <div class="field">
+      <label for="totalPrice">차량가격 총가격</label>
+      <div class="input-wrap">
+        <input type="text" id="totalPrice" inputmode="numeric" placeholder="0" />
+        <span class="unit">원</span>
+      </div>
+    </div>
+
+    <!-- 2단계: 첫 번째 비율(%) 입력 -->
+    <div class="field">
+      <label for="firstRate">적용 비율 (차량가격의 몇 %)</label>
+      <div class="input-wrap">
+        <input type="number" id="firstRate" inputmode="decimal" step="any" placeholder="0" />
+        <span class="unit">%</span>
+      </div>
+    </div>
+
+    <!-- 중간 결과: 합계 -->
+    <div class="result-box">
+      <div class="result-row">
+        <span class="result-label">합계 (차량가격 × 적용비율)</span>
+        <span class="result-value" id="subTotalText">0 원</span>
+      </div>
+    </div>
+
+    <!-- 3단계: 세율(%) 입력 -->
+    <div class="field">
+      <label for="taxRate">세금 비율 (합계의 몇 %)</label>
+      <div class="input-wrap">
+        <input type="number" id="taxRate" inputmode="decimal" step="any" placeholder="0" />
+        <span class="unit">%</span>
+      </div>
+    </div>
+
+    <!-- 최종 결과: 세금 -->
+    <div class="result-box">
+      <div class="result-row">
+        <span class="result-label">최종 금액 (세금)</span>
+        <span class="result-value highlight" id="taxAmountText">0 원</span>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button type="button" class="btn-reset" onclick="resetForm()">초기화</button>
+      <button type="button" class="btn-copy" onclick="copyResult()">밴드 공유용 복사</button>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    const totalPriceInput = document.getElementById("totalPrice");
+    const firstRateInput = document.getElementById("firstRate");
+    const taxRateInput = document.getElementById("taxRate");
+    const subTotalText = document.getElementById("subTotalText");
+    const taxAmountText = document.getElementById("taxAmountText");
+    const toast = document.getElementById("toast");
+
+    let currentTotal = 0;
+    let currentSubTotal = 0;
+    let currentTaxAmount = 0;
+
+    function formatNumber(num) {
+      return Math.round(num).toLocaleString("ko-KR");
+    }
+
+    function calculate() {
+      const rawPrice = totalPriceInput.value.replace(/[^0-9]/g, "");
+      currentTotal = rawPrice ? parseFloat(rawPrice) : 0;
+
+      // 입력창 천 단위 콤마 유지
+      totalPriceInput.value = rawPrice ? Number(rawPrice).toLocaleString("ko-KR") : "";
+
+      const firstRate = parseFloat(firstRateInput.value) || 0;
+      const taxRate = parseFloat(taxRateInput.value) || 0;
+
+      // 1) 차량가격의 몇% = 합계
+      currentSubTotal = currentTotal * (firstRate / 100);
+      // 2) 합계의 몇% = 세금(얼마)
+      currentTaxAmount = currentSubTotal * (taxRate / 100);
+
+      subTotalText.textContent = formatNumber(currentSubTotal) + " 원";
+      taxAmountText.textContent = formatNumber(currentTaxAmount) + " 원";
+    }
+
+    function resetForm() {
+      totalPriceInput.value = "";
+      firstRateInput.value = "";
+      taxRateInput.value = "";
+      calculate();
+      toast.textContent = "초기화되었습니다.";
+      setTimeout(() => (toast.textContent = ""), 1500);
+    }
+
+    function copyResult() {
+      const firstRate = firstRateInput.value || 0;
+      const taxRate = taxRateInput.value || 0;
+      const text =
+        `[차량가격 및 세금 계산]\n` +
+        `• 차량가격 총가격: ${formatNumber(currentTotal)}원\n` +
+        `• 적용 비율(${firstRate}%): 합계 ${formatNumber(currentSubTotal)}원\n` +
+        `• 세금 비율(${taxRate}%): ${formatNumber(currentTaxAmount)}원`;
+
+      navigator.clipboard.writeText(text).then(() => {
+        toast.textContent = "복사되었습니다! 네이버 밴드에 붙여넣기 하세요.";
+        setTimeout(() => (toast.textContent = ""), 2500);
+      });
+    }
+
+    totalPriceInput.addEventListener("input", calculate);
+    firstRateInput.addEventListener("input", calculate);
+    taxRateInput.addEventListener("input", calculate);
+  </script>
+</body>
+</html>
